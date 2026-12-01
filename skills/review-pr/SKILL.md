@@ -82,7 +82,7 @@ Each gets, verbatim: how to read the change (diff command or `gh pr diff <n>`, a
 
 ## Step 5 — Merge (main session)
 
-Combine the reports: map severities per `review-report` §2, merge duplicates (keep the best-evidenced version, list all sources), drop anything that only repeats verification/linter output. Do not drop findings for any other reason here — that is the verifier's job.
+Combine the reports, plus the Semgrep and debtector candidates of Step 3: map severities per `review-report` §2, merge duplicates (keep the best-evidenced version, list all sources), drop anything that only repeats verification/linter output. Do not drop findings for any other reason here — that is the verifier's job.
 
 ## Step 6 — Verify (one subagent)
 

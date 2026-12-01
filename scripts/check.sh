@@ -655,6 +655,13 @@ mkdir -p "$d/nobin" "$d/broken"; py="$(command -v python3)"
 printf '#!/nonexistent/python\n' > "$d/broken/debtector"; chmod +x "$d/broken/debtector"
 (cd "$d" && PATH="$d/broken:$PATH" "$py" "$dd_py" main) >/dev/null 2> "$d/err" && rc=0 || rc=$?
 [ $rc = 2 ] && grep -q "debtector_diff: debtector could not start" "$d/err" || { echo "debtector_diff.py did not exit 2 when debtector cannot start" >&2; cat "$d/err" >&2; exit 1; }
+g="$tmp/debtector-fork"; git init -q -b main "$g" && git -C "$g" commit -q --allow-empty -m fork
+git -C "$g" switch -q -c topic && git -C "$g" commit -q --allow-empty -m branch
+git -C "$g" switch -q main && git -C "$g" commit -q --allow-empty -m "base moved on" && git -C "$g" switch -q topic
+fork="$(git -C "$g" merge-base main topic)"; printf 0 > "$d/rc"; printf '%s' "$empty" > "$d/result.json"
+(cd "$g" && PATH="$d/bin:$PATH" python3 "$dd_py" main) >/dev/null 2>&1 \
+  && grep -qx -- "--json diff --base $fork" "$d/args" \
+  || { echo "debtector_diff.py did not compare from the fork point when the base moved on" >&2; cat "$d/args" >&2; exit 1; }
 for bad in '[]' '{}' '{"error":"comparison failed"}' '{"resolved_cycles":null}' '{"new_cycles":[["a.py","b.py"]],"improved_functions":5}'; do
   dd 0 "$bad"
   [ $rc = 2 ] && [ ! -s "$d/out" ] && grep -q "debtector_diff: debtector failed" "$d/err" \
