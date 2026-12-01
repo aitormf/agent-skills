@@ -18,6 +18,9 @@ import tomllib
 from pathlib import Path
 
 TIMEOUT = 600
+# debtector_diff.py enforces its own 600 s timeout and then gives debtector 30 s to remove its
+# temporary worktree; the outer limit must leave room for that cleanup.
+DEBTECTOR_TIMEOUT = TIMEOUT + 90
 TAIL = 40
 SEMGREP = Path(__file__).resolve().parents[2] / "review-context" / "scripts" / "semgrep_added.py"
 DEBTECTOR = Path(__file__).resolve().parents[2] / "review-context" / "scripts" / "debtector_diff.py"
@@ -28,12 +31,12 @@ def tail(text):
     return "\n".join(text.splitlines()[-TAIL:])
 
 
-def run(args, **kwargs):
+def run(args, timeout=TIMEOUT, **kwargs):
     """(exit code or None on timeout, output) of args, with its whole process group killed on timeout."""
     process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                stdin=subprocess.DEVNULL, start_new_session=True, **kwargs)
     try:
-        output, _ = process.communicate(timeout=TIMEOUT)
+        output, _ = process.communicate(timeout=timeout)
         return process.returncode, output
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
@@ -77,7 +80,7 @@ def main(base, out_file):
         text = output.strip() if code == 0 else f"Semgrep: no disponible ({output.strip() or 'sin salida'})"
         sections.append(f"## Semgrep (líneas añadidas)\n\n```\n{text}\n```")
     if debtector:
-        code, output = run([sys.executable, str(DEBTECTOR), base], env=env)
+        code, output = run([sys.executable, str(DEBTECTOR), base], timeout=DEBTECTOR_TIMEOUT, env=env)
         text = output.strip() if code == 0 else f"debtector: not available ({output.strip() or f'exit {code}'})"
         sections.append(f"## debtector (architecture)\n\n```\n{text}\n```")
     Path(out_file).write_text("\n\n".join(sections) + "\n", encoding="utf-8")
