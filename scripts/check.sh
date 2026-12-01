@@ -1702,6 +1702,16 @@ if not re.search(r"(?i)(without|not set|unset)", pre): bad.append("E14 review-pr
 for w in ("aggregate command", "only read-only commands", "§2.6"):
     if w not in pre + ctx: bad.append(f"E14: today's step 2 lost '{w}'")
 if "semgrep_added.py" not in ctx or "AGENTS.md" not in ctx: bad.append("E14 review-context §2: lost the commands from AGENTS.md or semgrep_added.py")
+# T3 E14: a debtector section in the hook's file gives candidates with Source: debtector
+# T3 E15: without the hook, review-context §2.7 runs debtector_diff.py when the base enables it; exit 2 -> skipped
+# T3 E16: without the key in the base, the review neither runs nor mentions debtector
+rs = Path("skills/review-report/SKILL.md").read_text(encoding="utf-8")
+if "debtector" not in re.search(r"\*\*Source:\*\*.*", rs).group(0): bad.append("T3: review-report Source list lacks debtector")
+for w in ("## debtector (architecture)", "debtector_diff.py", "debtector not available — skipped", "`[review] debtector`", "Source: debtector", "temporary git worktree"):
+    if w not in ctx: bad.append(f"T3 review-context §2: missing '{w}'")
+if not re.search(r"(?i)do nothing and do not mention", ctx): bad.append("T3 E16: review-context §2.7 does not say to stay silent without the key")
+for name, f in (("review-prepush", pre), ("review-pr", Path("skills/review-pr/SKILL.md").read_text(encoding="utf-8"))):
+    if "§2.7" not in f: bad.append(f"T3 {name}: does not cite §2.7")
 if bad: print("\n".join(bad)); raise SystemExit(1)
 EOF2
 echo "✔ todo en verde"
