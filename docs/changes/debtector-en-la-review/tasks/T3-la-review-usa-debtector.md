@@ -1,7 +1,7 @@
 ---
 id: T3
 title: La review usa los hallazgos de debtector como candidatos
-status: todo
+status: done
 depends_on: [T1]
 examples: [E14, E15, E16]
 verification: scripts/check.sh

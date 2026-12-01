@@ -38,6 +38,7 @@ Every section, in this order:
 - Run: `<cmd>` → <pass/fail + key numbers, e.g. "12 passed, 1 failed (test_x)">
 - Not run: `<cmd>` → <reason>
 - Semgrep: <result, or "not available — skipped">
+- debtector: <last line of its output, or "not available — skipped"; leave the line out if the base does not enable it>
 - Findings refuted by the verifier: <N> (<one line each: ID — reason>)
 - Optional/Nit findings dropped by the limit (Max Optional=<n>, Max Nits=<n>): <N> (ID, title and impact/cost, one line each)
 ```

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """What the branch adds to the dependency graph, according to debtector, one finding per line.
 
-    python3 debtector_diff.py <base>     # from the repo root; compares <base> with the working tree
+    python3 debtector_diff.py <base>     # from the repo root; compares merge-base(<base>, HEAD) with the working tree
 
-Runs `debtector --json diff --base <base>` and prints one line per new cycle, god module, SDP
+Runs `debtector --json diff --base <merge base>` (the fork point, so changes the base made after it
+are not reported as the branch's; <base> itself if git cannot find one) and prints one line per new cycle, god module, SDP
 violation, instability regression, worsened function and new or worsened hotspot, then a line
 for each section debtector skipped, then a count: `debtector: <n> new or worse; <m> resolved`,
 ending in `; would block its CI job` if debtector exited 1 (something new has severity error in
@@ -112,6 +113,12 @@ def counts(result):
             sum(len(result.get(k, [])) for k in RESOLVED))
 
 
+def fork_point(base):
+    """merge-base(<base>, HEAD), or *base* itself if git cannot compute it."""
+    found = subprocess.run(["git", "merge-base", base, "HEAD"], capture_output=True, text=True)
+    return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else base
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: debtector_diff.py <base>")
@@ -119,7 +126,7 @@ def main():
         print("debtector_diff: debtector is not on PATH", file=sys.stderr)
         return 2
     try:
-        run = run_debtector(sys.argv[1])
+        run = run_debtector(fork_point(sys.argv[1]))
     except OSError as error:
         print(f"debtector_diff: debtector could not start: {error}", file=sys.stderr)
         return 2

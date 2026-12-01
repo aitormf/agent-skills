@@ -655,6 +655,13 @@ mkdir -p "$d/nobin" "$d/broken"; py="$(command -v python3)"
 printf '#!/nonexistent/python\n' > "$d/broken/debtector"; chmod +x "$d/broken/debtector"
 (cd "$d" && PATH="$d/broken:$PATH" "$py" "$dd_py" main) >/dev/null 2> "$d/err" && rc=0 || rc=$?
 [ $rc = 2 ] && grep -q "debtector_diff: debtector could not start" "$d/err" || { echo "debtector_diff.py did not exit 2 when debtector cannot start" >&2; cat "$d/err" >&2; exit 1; }
+g="$tmp/debtector-fork"; git init -q -b main "$g" && git -C "$g" commit -q --allow-empty -m fork
+git -C "$g" switch -q -c topic && git -C "$g" commit -q --allow-empty -m branch
+git -C "$g" switch -q main && git -C "$g" commit -q --allow-empty -m "base moved on" && git -C "$g" switch -q topic
+fork="$(git -C "$g" merge-base main topic)"; printf 0 > "$d/rc"; printf '%s' "$empty" > "$d/result.json"
+(cd "$g" && PATH="$d/bin:$PATH" python3 "$dd_py" main) >/dev/null 2>&1 \
+  && grep -qx -- "--json diff --base $fork" "$d/args" \
+  || { echo "debtector_diff.py did not compare from the fork point when the base moved on" >&2; cat "$d/args" >&2; exit 1; }
 for bad in '[]' '{}' '{"error":"comparison failed"}' '{"resolved_cycles":null}' '{"new_cycles":[["a.py","b.py"]],"improved_functions":5}'; do
   dd 0 "$bad"
   [ $rc = 2 ] && [ ! -s "$d/out" ] && grep -q "debtector_diff: debtector failed" "$d/err" \
@@ -1742,6 +1749,16 @@ if not re.search(r"(?i)(without|not set|unset)", pre): bad.append("E14 review-pr
 for w in ("aggregate command", "only read-only commands", "§2.6"):
     if w not in pre + ctx: bad.append(f"E14: today's step 2 lost '{w}'")
 if "semgrep_added.py" not in ctx or "AGENTS.md" not in ctx: bad.append("E14 review-context §2: lost the commands from AGENTS.md or semgrep_added.py")
+# T3 E14: a debtector section in the hook's file gives candidates with Source: debtector
+# T3 E15: without the hook, review-context §2.7 runs debtector_diff.py when the base enables it; exit 2 -> skipped
+# T3 E16: without the key in the base, the review neither runs nor mentions debtector
+rs = Path("skills/review-report/SKILL.md").read_text(encoding="utf-8")
+if "debtector" not in re.search(r"\*\*Source:\*\*.*", rs).group(0): bad.append("T3: review-report Source list lacks debtector")
+for w in ("## debtector (architecture)", "debtector_diff.py", "debtector not available — skipped", "`[review] debtector`", "Source: debtector", "temporary git worktree"):
+    if w not in ctx: bad.append(f"T3 review-context §2: missing '{w}'")
+if not re.search(r"(?i)do nothing and do not mention", ctx): bad.append("T3 E16: review-context §2.7 does not say to stay silent without the key")
+for name, f in (("review-prepush", pre), ("review-pr", Path("skills/review-pr/SKILL.md").read_text(encoding="utf-8"))):
+    if "§2.7" not in f: bad.append(f"T3 {name}: does not cite §2.7")
 if bad: print("\n".join(bad)); raise SystemExit(1)
 EOF2
 echo "✔ todo en verde"

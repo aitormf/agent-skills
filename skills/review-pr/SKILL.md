@@ -66,7 +66,7 @@ Only if the working tree is the change's head: run the AGENTS.md verification co
 python3 <task-done-dir>/scripts/task_done.py --audit docs/changes/<change> [T<n>]   # T<n> on a task branch; nothing on the plan branch
 ```
 
-Always with the path, since the checkout may not be on the branch name. It runs no verification and edits nothing. Keep its output as a verification result (exit 0: nothing wrong; exit 3: `PROBLEM` lines). If the script or `python3` is not available, if it exits 2, or if its only `PROBLEM` is that it cannot read the git history of the branch, write "Test protection: not checked (<reason>)" under Verification. Semgrep per `review-context` §2.6. If it is a PR, also note `gh pr checks <n>` status if available (read-only).
+Always with the path, since the checkout may not be on the branch name. It runs no verification and edits nothing. Keep its output as a verification result (exit 0: nothing wrong; exit 3: `PROBLEM` lines). If the script or `python3` is not available, if it exits 2, or if its only `PROBLEM` is that it cannot read the git history of the branch, write "Test protection: not checked (<reason>)" under Verification. Semgrep per `review-context` §2.6, and debtector per §2.7. If it is a PR, also note `gh pr checks <n>` status if available (read-only).
 
 ## Step 4 — Fan-out (parallel subagents)
 
@@ -82,7 +82,7 @@ Each gets, verbatim: how to read the change (diff command or `gh pr diff <n>`, a
 
 ## Step 5 — Merge (main session)
 
-Combine the reports: map severities per `review-report` §2, merge duplicates (keep the best-evidenced version, list all sources), drop anything that only repeats verification/linter output. Do not drop findings for any other reason here — that is the verifier's job.
+Combine the reports, plus the Semgrep and debtector candidates of Step 3: map severities per `review-report` §2, merge duplicates (keep the best-evidenced version, list all sources), drop anything that only repeats verification/linter output. Do not drop findings for any other reason here — that is the verifier's job.
 
 ## Step 6 — Verify (one subagent)
 

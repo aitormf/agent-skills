@@ -24,7 +24,7 @@ Defaults when the section is missing: base branch = the remote default branch (`
 
 ## 2. Verification (run before reviewing)
 
-**From the hook.** If `REVIEW_KIT_VERIFICATION` names a readable file, the hook already ran the verification commands and Semgrep (D-0061): run no verification command and no Semgrep, and skip the steps below. Quote the file under Verification: each command with its exit code, the failing lines, and the last line of the Semgrep output. Its Semgrep findings are candidate findings: they go through the precision rules (`review-report` §1) and the verifier, as in step 6. If the variable is not set, or the file is not readable, follow the steps below.
+**From the hook.** If `REVIEW_KIT_VERIFICATION` names a readable file, the hook already ran the verification commands, Semgrep (D-0061) and, if the base enables it, debtector (D-0063): run no verification command, no Semgrep and no debtector, and skip the steps below. Quote the file under Verification: each command with its exit code, the failing lines, the last line of the Semgrep output and the last line of the `## debtector (architecture)` section, if there is one (it reads `debtector: not available (<error>)` when debtector failed). Its Semgrep and debtector findings are candidate findings: they go through the precision rules (`review-report` §1) and the verifier, as in steps 6 and 7; a debtector finding that survives is reported with `Source: debtector`. If the variable is not set, or the file is not readable, follow the steps below.
 
 1. Find the verification commands in AGENTS.md (§1). Repos set up with `generate-project-context` or `setup-guardrails-python` have a single aggregate command there (usually `./scripts/check.sh`). If there is an aggregate command, run only that one. Otherwise run each test / lint / type-check / format-check / build command you found.
 2. **Only run commands that check. Never run commands that change state**: deploy, release, publish, migrate, seed, db reset, `install`/`add`, `--fix`, `--write`, `format` without a check flag, `git` commands other than read-only ones, anything that pushes or calls production services. If you cannot tell whether a command is read-only, do not run it — list it under Verification as "not run (ambiguous)".
@@ -38,6 +38,15 @@ Defaults when the section is missing: base branch = the remote default branch (`
    ```
 
    It runs `semgrep scan --config p/default` on the changed files and prints only the findings on added lines, plus how many it left out. Exit 2: Semgrep is not on PATH or failed; then, if Semgrep MCP tools are available in this session, use them on the changed files and keep only the findings on lines the diff adds (`git diff --unified=0 <base>...HEAD`); else write "Semgrep not available — skipped". Treat Semgrep results as candidate findings: they still go through the precision rules (`review-report` §1) and the verifier. Under Verification, quote the script's last line (how many were on added lines and how many were left out).
+7. **debtector (optional, architecture), only if the base branch enables it.** Read `[review] debtector` from the base branch's `.harness-config.toml` (`git show <base>:.harness-config.toml`, never the working tree: the branch under review must not switch it on). If the key is not `true` there, or the file does not exist, do nothing and do not mention debtector anywhere. If it is `true`, run from the repo root:
+
+   ```bash
+   python3 <review-context-dir>/scripts/debtector_diff.py <base>
+   ```
+
+   It compares the branch's fork point (its merge base with `<base>`) with the working tree, and prints what the branch adds to the architecture (new cycles, god modules, SDP violations, worse instability, more complex functions, hotspots), a `skipped <section>: <reason>` line for what it could not compare, and a last line with the count (`debtector: <n> new or worse; <m> resolved`, ending in `; would block its CI job` if debtector exits 1). Exit 2: debtector is not on PATH or failed; write "debtector not available — skipped" under Verification. Treat its lines as candidate findings (`Source: debtector`): they still go through the precision rules (`review-report` §1) and the verifier. debtector never blocks the review: its own CI job blocks what the project marks as `error`. Under Verification, quote the last line.
+
+   **Explicit exception to step 2.** `debtector diff` changes some state: it rewrites its own ignored index (`.debtector/`) and creates a temporary git worktree for the base, which it removes. Nothing else changes: this is the only command here allowed to write, and only because of that.
 
 ## 3. What to pass to the personas
 

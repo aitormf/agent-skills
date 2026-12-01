@@ -59,7 +59,7 @@ Every finding — in persona reports and in the final report — uses this shape
 - **Why it fails / scenario:** concrete input or state → wrong result. For security: who can trigger it and what they get.
 - **Fix:** concrete change (code snippet when short). Mandatory for Critical and Required.
 - **Confidence:** high | medium | low (+ what would confirm it, if not high)
-- **Source:** code-reviewer | security-auditor | test-engineer | semgrep | verification | spec | pr-description
+- **Source:** code-reviewer | security-auditor | test-engineer | semgrep | debtector | verification | spec | pr-description
 - **Impact / cost:** high|medium|low / S|M|L — Optional and Nit only; set by the verifier (value for the codebase vs. effort to fix)
 ```
 
