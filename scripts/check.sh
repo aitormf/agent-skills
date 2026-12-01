@@ -1292,6 +1292,46 @@ vreset; vcfg 'verify = ["true"]'; rpath="$tmp/review-bin:$npath"; rpush fix/v11;
 vreset; vcfg 'verify = ["true"]
 semgrep = false'; rpath="$sbin:$tmp/review-bin:$PATH"; rpush fix/v12; rpath=""
 [ $rc = 0 ] && grep -q "semgrep = false" "$hr/.git/verif.copy" && ! grep -q "rule1" "$hr/.git/verif.copy" || { cat "$hr/.git/verif.copy" >&2; fail "97 E12: [review] semgrep = false did not skip Semgrep and say so"; }
+# debtector (D-0063): the fake of the debtector_diff.py tests, in a directory of its own
+dbin="$tmp/debtector-hook-bin"; mkdir -p "$dbin"
+cat > "$dbin/debtector" <<'FAKE'
+#!/usr/bin/env python3
+import os, sys
+here = os.path.dirname(os.path.abspath(sys.argv[0]))
+print(" ".join(sys.argv[1:]), file=open(here + "/args", "w"))
+sys.stdout.write(open(here + "/result.json").read())
+sys.exit(int(open(here + "/rc").read()))
+FAKE
+chmod +x "$dbin/debtector"
+dreset() { rm -f "$dbin/args"; printf '%s' "$1" > "$dbin/rc"; printf '%s' "$2" > "$dbin/result.json"; vreset; }
+cyc='{"new_cycles":[["a.py","b.py"]]}'
+# test_E8: the base has debtector = true: the file gets the section with the output of debtector_diff.py
+dreset 0 "$cyc"; vcfg 'verify = ["true"]
+debtector = true'; rpath="$dbin:$tmp/review-bin:$PATH"; rpush fix/d8; rpath=""
+[ $rc = 0 ] && grep -q "^## debtector (architecture)" "$hr/.git/verif.copy" && grep -q "^cycle a.py → b.py → a.py" "$hr/.git/verif.copy" \
+  && grep -q "^debtector: 1 new or worse; 0 resolved" "$hr/.git/verif.copy" || { cat "$hr/.git/verif.copy" >&2; fail "98 E8: the results file has no debtector section with the script output"; }
+# test_E9: without the key it does not run and the file has no section
+dreset 0 "$cyc"; vcfg 'verify = ["true"]'; rpath="$dbin:$tmp/review-bin:$PATH"; rpush fix/d9; rpath=""
+[ $rc = 0 ] && [ ! -e "$dbin/args" ] && ! grep -q "debtector" "$hr/.git/verif.copy" || { cat "$hr/.git/verif.copy" >&2; fail "98 E9: without the key debtector ran or the file mentions it"; }
+# test_E10: the branch sets debtector = true and the base does not: it is read from the base
+dreset 0 "$cyc"; vcfg 'verify = ["true"]'; rbcfg='[review]
+reviewers = ["codex"]
+verify = ["true"]
+debtector = true'; rpath="$dbin:$tmp/review-bin:$PATH"; rpush fix/d10; rpath=""; rbcfg=""
+[ $rc = 0 ] && [ ! -e "$dbin/args" ] && ! grep -q "debtector" "$hr/.git/verif.copy" || { cat "$hr/.git/verif.copy" >&2; fail "98 E10: the debtector key of the branch was used instead of the base's"; }
+# test_E11: an invalid value: the message in English, no reviewer, no file
+dreset 0 "$cyc"; vcfg 'verify = ["true"]
+debtector = "yes"'; rpath="$dbin:$tmp/review-bin:$PATH"; rpush fix/d11; rpath=""
+[ -z "$(who)" ] && [ ! -e "$dbin/args" ] \
+  && grep -qx "review-kit: invalid .harness-config.toml on the base branch: \[review\] debtector must be true or false" "$tmp/out" || { cat "$tmp/out" >&2; fail "98 E11: debtector = \"yes\" was not rejected with the English message"; }
+# test_E12: debtector not installed: the file says so and the push goes on
+dreset 0 "$cyc"; vcfg 'verify = ["true"]
+debtector = true'; rpath="$tmp/review-bin:$npath"; rpush fix/d12; rpath=""
+[ $rc = 0 ] && [ "$(who)" = "codex " ] && grep -q "^debtector: not available (.*debtector is not on PATH" "$hr/.git/verif.copy" || { cat "$tmp/out" "$hr/.git/verif.copy" >&2; fail "98 E12: without debtector the file does not say so or the push did not go on"; }
+# test_E13: debtector would block its CI job: the push goes on and the reviewer gets the same output
+dreset 1 "$cyc"; vcfg 'verify = ["true"]
+debtector = true'; rpath="$dbin:$tmp/review-bin:$PATH"; rpush fix/d13; rpath=""
+[ $rc = 0 ] && [ "$(who)" = "codex " ] && grep -q "; would block its CI job" "$hr/.git/verif.copy" || { cat "$tmp/out" "$hr/.git/verif.copy" >&2; fail "98 E13: a would-block count stopped the push or did not reach the reviewer"; }
 rcfg ''; vreset
 sed 's/run claude/run codex $*/' "$tmp/review-bin/claude" > "$tmp/review-bin/codex"; chmod +x "$tmp/review-bin/codex"
 python3 - <<'EOF2' || fail "E3: harness-review is not declared in .pre-commit-hooks.yaml"

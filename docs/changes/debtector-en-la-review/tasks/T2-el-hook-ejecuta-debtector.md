@@ -1,7 +1,7 @@
 ---
 id: T2
 title: El hook ejecuta debtector si la base lo activa
-status: todo
+status: done
 depends_on: [T1]
 examples: [E8, E9, E10, E11, E12, E13]
 verification: scripts/check.sh
