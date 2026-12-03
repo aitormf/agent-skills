@@ -4,6 +4,18 @@ Lo que se instala como plugin (o con `npx skills`) llega al actualizar. Lo que `
 
 La alternativa a seguir los pasos a mano es volver a ejecutar `setup-guardrails-python` en el proyecto: nunca sobrescribe, detecta lo que falta y propone el diff de cada fichero.
 
+## 0.12.0: debtector en la review
+
+Qué trae:
+
+- **debtector en la review.** Con `[review] debtector = true` en la rama base, el hook ejecuta `debtector diff` contra la base y añade al fichero de resultados lo que la rama añade o empeora: ciclos, god modules, violaciones SDP, regresiones de inestabilidad, funciones más complejas y hotspots. La review los trata como hallazgos candidatos (`Source: debtector`), que pasan por el verifier. Nunca bloquea el push. Por qué: [debtector-en-la-review](changes/debtector-en-la-review/README.md) y D-0063.
+
+Si el proyecto no tiene aún la 0.11.0, haz antes su sección.
+
+- [ ] **Plugin:** actualiza `harness@aitormf` (Claude Code y Codex) o ejecuta `npx skills update`.
+- [ ] En `.pre-commit-config.yaml`, sube la `rev` del kit a `v0.12.0` (`prek autoupdate`). Es un fichero de control, así que va en una PR propia.
+- [ ] **Opcional, solo si el proyecto ya usa debtector** (tiene su `debtector.toml`): añade `debtector = true` a `[review]` en `.harness-config.toml`, en la misma PR. debtector tiene que estar en el `PATH` donde se hace el push; el kit no lo instala. Por defecto está desactivado.
+
 ## 0.11.0: verificación en el hook y tareas por objetivo
 
 Qué trae:
